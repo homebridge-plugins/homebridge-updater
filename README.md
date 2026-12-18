@@ -56,3 +56,44 @@ Homebridge plugin that surfaces available Homebridge and plugin updates as HomeK
 
 - This plugin is a personal project that I maintain in my free time.
 - Use this plugin entirely at your own risk - please see licence for more information.
+
+### Automatic update windows
+
+Enable `autoUpdateWindowsEnabled` to restrict automatic installations to one or
+more windows. Checks continue at startup and five minutes past every hour;
+opening a window does not trigger an additional check. Outside a window, available
+updates still appear on the sensor and are reconsidered at the next normal check.
+Choose windows that contain at least one hourly check (for example 03:00–05:00).
+
+Add these settings to the existing HomebridgeUpdater platform entry, or use the
+plugin settings form:
+
+```json
+{
+  "autoUpdateWindowsEnabled": true,
+  "autoUpdateWindows": [
+    { "days": [0, 3], "start": "03:00", "end": "05:00" },
+    { "days": [5], "start": "23:00", "end": "02:00" }
+  ]
+}
+```
+
+Days are Sunday `0` through Saturday `6`. Times use 24-hour `HH:MM` in the
+Homebridge server's local timezone (the container timezone for Docker). A Friday
+23:00–02:00 window ends Saturday morning. Multiple windows are combined; overlapping
+windows are allowed. Start is inclusive and end is exclusive. Equal start/end
+times are invalid. An enabled empty or malformed schedule blocks automatic
+installations and reports a failure; disabling scheduling preserves prior behavior.
+
+The window is checked before each package starts. An installation already started,
+including any required Homebridge/UI service restarts, may finish after closing.
+The UI API queues installations, so the window controls submission to the UI;
+queued work may begin or finish later. Missed windows are not replayed outside the
+schedule. Local daylight-saving changes follow the server clock: skipped times
+are missed and repeated times are eligible again, subject to existing retry guards.
+
+Windows apply to all enabled automatic update categories, including Node.js and npm
+on installations that enable those options. For Docker, leave Node.js/npm automatic
+updates disabled and manage the runtime through image updates. Existing package
+selection, ignored-plugin settings, major-version filtering and retry guards still
+apply. Scheduling never enables an update category by itself.

@@ -129,4 +129,38 @@ describe('config schema validation', () => {
       expect(valid).toBe(true)
     })
   })
+  it('accepts window settings and rejects malformed times and weekdays', () => {
+    const validate = ajv.compile(schema)
+    const base = { name: 'Updates', sensorType: 'motion', failureSensorType: 'motion' }
+    expect(validate({ ...base, autoUpdateWindowsEnabled: false })).toBe(true)
+    expect(validate({
+      ...base,
+      autoUpdateWindowsEnabled: true,
+      autoUpdateWindows: [
+        {
+          days: [0, 6],
+          start: '23:00',
+          end: '02:00',
+        },
+      ],
+    })).toBe(true)
+    for (const window of [
+      {
+        days: [7],
+        start: '03:00',
+        end: '05:00',
+      },
+      { days: [], start: '03:00', end: '05:00' },
+      {
+        days: [0],
+        start: '24:00',
+        end: '05:00',
+      },
+    ]) {
+      expect(validate({
+        ...base,
+        autoUpdateWindows: [window],
+      })).toBe(false)
+    }
+  })
 })

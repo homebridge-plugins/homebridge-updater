@@ -2,6 +2,9 @@
 
 ### Changed
 
+- feat: add optional weekday and time windows for automatic updates without changing update checks
+- fix: avoid duplicate hourly checks and container or host restart fallbacks
+
 - chore(deps): dependency updates
 
 ## v3.1.15 (2026-11-14)
