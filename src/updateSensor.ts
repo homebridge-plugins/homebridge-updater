@@ -87,8 +87,9 @@ export class UpdateSensor {
       this.doCheck()
     }, this.updateCore.initialCheckDelay * 1000)
     // Schedule periodic checks
-    this.updateCore.startScheduledChecks(() => {
-      this.doCheck()
+    this.updateCore.startScheduledChecks((updates) => {
+      this.sensor.setState(!!updates)
+      this.onFailureStateChange?.(this.updateCore.getLastAutoUpdateFailed())
     })
   }
 

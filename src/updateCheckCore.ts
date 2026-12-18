@@ -14,6 +14,7 @@ import { LogLevel } from 'homebridge'
 import { gt, major, prerelease, valid } from 'semver'
 
 import { UiApi } from './ui-api.js'
+import { isUpdateWindowOpen, validUpdateWindows } from './update-windows.js'
 import { orderAutoUpdateTargets } from './utils.js'
 
 /** A remembered auto-update attempt, used to detect and stop restart loops (#257). */
@@ -45,6 +46,7 @@ export class UpdateCheckCore {
   public dockerUpdates: string[] = []
   public firstDailyRun: boolean = true
   private lastAutoUpdateFailed = false
+  private checkInProgress = false
   /** Path to the file that remembers auto-update attempts across restarts. */
   private readonly autoUpdateStatePath: string
   /** How long (ms) to pause auto-updating a target that keeps coming back after a "successful" update. */
@@ -67,6 +69,18 @@ export class UpdateCheckCore {
   }
 
   async checkUi(): Promise<number> {
+    if (this.checkInProgress) {
+      throw new Error('An update check is already in progress')
+    }
+    this.checkInProgress = true
+    try {
+      return await this.runCheck()
+    } finally {
+      this.checkInProgress = false
+    }
+  }
+
+  private async runCheck(): Promise<number> {
     this.lastAutoUpdateFailed = false
     this.log.debug('Searching for available updates ...')
     const isFirstDailyRun = this.firstDailyRun === true
@@ -139,7 +153,7 @@ export class UpdateCheckCore {
             updateAvailable: true,
           })
           // Auto-update Node.js if enabled and supported
-          if (this.config.autoUpdateNode) {
+          if (this.config.autoUpdateNode && this.canStartAutoUpdate()) {
             const { spawnSync } = await import('node:child_process')
             // Check if hb-service supports update-node
             const help = spawnSync('hb-service', ['--help'], { encoding: 'utf8' })
@@ -356,6 +370,22 @@ export class UpdateCheckCore {
     }
   }
 
+  private canStartAutoUpdate(): boolean {
+    if (this.config.autoUpdateWindowsEnabled !== true) {
+      return true
+    }
+    if (!validUpdateWindows(this.config.autoUpdateWindows)) {
+      this.lastAutoUpdateFailed = true
+      this.log.error('Automatic updates paused: configure at least one valid update window with different start and end times.')
+      return false
+    }
+    if (!isUpdateWindowOpen(this.config.autoUpdateWindows)) {
+      this.log.debug('Automatic updates deferred: outside the configured update windows.')
+      return false
+    }
+    return true
+  }
+
   private async handleConfiguredAutoUpdates(updatesAvailable: InstalledPlugin[]): Promise<void> {
     const shouldAutoUpdateHomebridge = this.config.autoUpdateHomebridge === true
     const shouldAutoUpdateUi = this.config.autoUpdateHomebridgeUI === true
@@ -363,6 +393,10 @@ export class UpdateCheckCore {
     const shouldAutoUpdateNpm = this.config.autoUpdateNpm === true
 
     if (!shouldAutoUpdateHomebridge && !shouldAutoUpdateUi && !shouldAutoUpdatePlugins && !shouldAutoUpdateNpm) {
+      return
+    }
+
+    if (!this.canStartAutoUpdate()) {
       return
     }
 
@@ -455,6 +489,10 @@ export class UpdateCheckCore {
     // The UI's own update goes last: once it lands, the UI restarts itself,
     // and that exit kills any npm run it still has in flight (#278).
     for (const target of orderAutoUpdateTargets(targetsToApply)) {
+      // Recheck after backups and each package; never interrupt an active install.
+      if (!this.canStartAutoUpdate()) {
+        break
+      }
       const { updated, selfRestarted } = await this.applyAutoUpdate(target)
       // Record the attempt regardless of the reported result: the real test of
       // success is whether the target is still out of date on the next check.

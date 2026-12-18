@@ -483,8 +483,6 @@ export class UiApi {
         // Try different restart endpoints with fallback strategy
         const restartEndpoints = [
           '/api/server/restart',
-          '/api/platform-tools/docker/restart-container',
-          '/api/platform-tools/linux/restart-host',
         ]
 
         for (const endpoint of restartEndpoints) {
