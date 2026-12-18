@@ -1,3 +1,10 @@
+## v3.1.16-windows.2 (Test Build)
+
+### Fixed
+
+- Edit update windows through dedicated controls in the custom settings UI, including weekday checkboxes, times, add/remove buttons, validation and server timezone.
+- Preserve all windows when saving general settings or navigating between settings tabs.
+
 ## v3.1.16 (Pending Release)
 
 ### Changed

@@ -59,6 +59,14 @@ Homebridge plugin that surfaces available Homebridge and plugin updates as HomeK
 
 ### Automatic update windows
 
+Open the plugin's **Settings** page. The **Update windows** editor appears above
+the general settings and displays the server timezone. Enable the restriction,
+click **Add window**, select weekdays, and enter start/end times. Use **Remove
+window** to delete an entry, then click Homebridge's **Save** button. Invalid
+enabled schedules block saving with an inline explanation. Disabling the
+restriction lets you save an empty list. No JSON editing is required.
+
+
 Enable `autoUpdateWindowsEnabled` to restrict automatic installations to one or
 more windows. Checks continue at startup and five minutes past every hour;
 opening a window does not trigger an additional check. Outside a window, available
