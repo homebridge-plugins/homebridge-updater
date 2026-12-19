@@ -2,10 +2,9 @@
 
 ### Changed
 
-- fix: keep automatic update restart fallbacks scoped to the Homebridge service
-
 - chore(deps): dependency updates
 - fix: run each scheduled check once, so a working update is not reported as failed
+- fix: keep restart fallbacks scoped to Homebridge service (#304)
 
 ## v3.1.15 (2026-11-14)
 
