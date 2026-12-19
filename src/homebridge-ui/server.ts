@@ -41,6 +41,7 @@ class PluginUiServer extends HomebridgePluginUiServer {
         return []
       }
     })
+    this.onRequest('/timezone', () => new Intl.DateTimeFormat().resolvedOptions().timeZone)
     this.ready()
   }
 }

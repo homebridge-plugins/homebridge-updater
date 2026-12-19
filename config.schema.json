@@ -221,6 +221,91 @@
         "description": "Only auto-update minor and patch versions. New major versions are still shown as available but are left for you to install manually, to avoid unexpected breaking changes.",
         "default": false
       },
+      "autoUpdateWindowsEnabled": {
+        "title": "Restrict automatic updates to update windows",
+        "type": "boolean",
+        "default": false,
+        "description": "Checks keep their existing startup and hourly schedule. Installations can start only during an allowed window in the Homebridge server/container timezone."
+      },
+      "autoUpdateWindows": {
+        "title": "Allowed update windows",
+        "type": "array",
+        "description": "Windows are combined. Overnight windows belong to the starting day. Start is inclusive, end is exclusive. An active installation and required service restarts can finish after closing. A window must include a scheduled check to run updates.",
+        "minItems": 0,
+        "items": {
+          "type": "object",
+          "required": [
+            "days",
+            "start",
+            "end"
+          ],
+          "properties": {
+            "days": {
+              "title": "Starting weekdays",
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "type": "integer",
+                "oneOf": [
+                  {
+                    "title": "Sunday",
+                    "enum": [
+                      0
+                    ]
+                  },
+                  {
+                    "title": "Monday",
+                    "enum": [
+                      1
+                    ]
+                  },
+                  {
+                    "title": "Tuesday",
+                    "enum": [
+                      2
+                    ]
+                  },
+                  {
+                    "title": "Wednesday",
+                    "enum": [
+                      3
+                    ]
+                  },
+                  {
+                    "title": "Thursday",
+                    "enum": [
+                      4
+                    ]
+                  },
+                  {
+                    "title": "Friday",
+                    "enum": [
+                      5
+                    ]
+                  },
+                  {
+                    "title": "Saturday",
+                    "enum": [
+                      6
+                    ]
+                  }
+                ]
+              }
+            },
+            "start": {
+              "title": "Start time (HH:MM)",
+              "type": "string",
+              "pattern": "^(?:[01]\\d|2[0-3]):[0-5]\\d$"
+            },
+            "end": {
+              "title": "End time (HH:MM, different from start)",
+              "type": "string",
+              "pattern": "^(?:[01]\\d|2[0-3]):[0-5]\\d$"
+            }
+          }
+        }
+      },
       "uiNotice": {
         "title": "",
         "description": "Note: This feature may require updating Homebridge UI to a newer version. It is recommended to update to the latest version.",
@@ -257,6 +342,8 @@
         "allowDirectNpmUpdates",
         "autoRestartAfterUpdates",
         "autoUpdateSkipMajorVersions",
+        "autoUpdateWindowsEnabled",
+        "autoUpdateWindows",
         "uiNotice"
       ]
     }

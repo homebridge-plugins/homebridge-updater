@@ -1,6 +1,15 @@
 import type { PlatformIdentifier, PlatformName } from 'homebridge'
 
+export interface AutoUpdateWindow {
+  /** Days on which the window starts: Sunday = 0, Saturday = 6. */
+  days: number[]
+  start: string
+  end: string
+}
+
 export interface PluginUpdatePlatformConfig {
+  autoUpdateWindowsEnabled?: boolean
+  autoUpdateWindows?: AutoUpdateWindow[]
   autoUpdateNode?: boolean
   checkNodeUpdates?: boolean
   autoUpdateNpm?: boolean

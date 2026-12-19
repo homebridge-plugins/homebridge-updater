@@ -39,6 +39,7 @@
   Plugin is currently disabled
   <button id="disabledEnable" type="button" class="btn btn-link p-0 m-0 float-right">Enable</button>
 </div>
+<section id="windowEditor" class="mt-4" style="display: none" aria-label="Update windows"></section>
 <div id="pageDevices" class="mt-4" style="display: none">
   <div id="deviceInfo">
     <form>
@@ -120,11 +121,13 @@
   <li>Use this plugin entirely at your own risk - please see licence for more information.</li>
 </ul>
 </div>
-<script>
+<script type="module">
+  import { createWindowEditor } from './window-editor.js';
   (async () => {
     try {
       const currentConfig = await homebridge.getPluginConfig();
-      showIntro = () => {
+      const editor = await createWindowEditor(homebridge, document.getElementById('windowEditor'));
+      const showIntro = () => {
         const introLink = document.getElementById('introLink');
         introLink.addEventListener('click', () => {
           homebridge.showSpinner();
@@ -136,8 +139,9 @@
         document.getElementById('menuWrapper').style.display = 'none';
         document.getElementById('pageIntro').style.display = 'block';
       };
-      showDevices = async () => {
+      const showDevices = async () => {
         homebridge.showSpinner();
+        editor.hide();
         homebridge.hideSchemaForm();
         document.getElementById('menuHome').classList.remove('btn-elegant');
         document.getElementById('menuHome').classList.add('btn-primary');
@@ -164,7 +168,7 @@
           option.value = a.UUID;
           deviceSelect.add(option);
         });
-        showDeviceInfo = async (UUID) => {
+        const showDeviceInfo = async (UUID) => {
           homebridge.showSpinner();
           const thisAcc = cachedAccessories.find((x) => x.UUID === UUID);
           const context = thisAcc.context;
@@ -186,8 +190,9 @@
         }
         homebridge.hideSpinner();
       };
-      showSupport = () => {
+      const showSupport = () => {
         homebridge.showSpinner();
+        editor.hide();
         homebridge.hideSchemaForm();
         document.getElementById('menuHome').classList.add('btn-elegant');
         document.getElementById('menuHome').classList.remove('btn-primary');
@@ -199,7 +204,7 @@
         document.getElementById('pageDevices').style.display = 'none';
         homebridge.hideSpinner();
       };
-      showSettings = () => {
+      const showSettings = async () => {
         homebridge.showSpinner();
         document.getElementById('menuHome').classList.remove('btn-elegant');
         document.getElementById('menuHome').classList.add('btn-primary');
@@ -209,17 +214,18 @@
         document.getElementById('menuSettings').classList.remove('btn-primary');
         document.getElementById('pageSupport').style.display = 'none';
         document.getElementById('pageDevices').style.display = 'none';
-        homebridge.showSchemaForm();
+        await editor.show();
         homebridge.hideSpinner();
       };
-      showDisabledBanner = () => {
+      const showDisabledBanner = () => {
         document.getElementById('disabledBanner').style.display = 'block';
       };
-      enablePlugin = async () => {
+      const enablePlugin = async () => {
         homebridge.showSpinner();
         document.getElementById('disabledBanner').style.display = 'none';
-        currentConfig[0].disablePlugin = false;
-        await homebridge.updatePluginConfig(currentConfig);
+        const latestConfig = await homebridge.getPluginConfig();
+        latestConfig[0].disablePlugin = false;
+        await homebridge.updatePluginConfig(latestConfig);
         await homebridge.savePluginConfig();
         homebridge.hideSpinner();
       };
