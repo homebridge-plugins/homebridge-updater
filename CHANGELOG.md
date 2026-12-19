@@ -3,6 +3,7 @@
 ### Changed
 
 - chore(deps): dependency updates
+- fix: run each scheduled check once, so a working update is not reported as failed
 
 ## v3.1.15 (2026-11-14)
 

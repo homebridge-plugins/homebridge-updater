@@ -625,7 +625,7 @@ export class UpdateCheckCore {
    * @param onCheck Callback to run after each update check (e.g., set sensor/cluster value)
    * @param timezone Optional timezone string (defaults to system timezone)
    */
-  startScheduledChecks(onCheck: (updates: number) => void, timezone?: string): void {
+  startScheduledChecks(onCheck: () => Promise<void> | void, timezone?: string): void {
     const tz = timezone || new Intl.DateTimeFormat().resolvedOptions().timeZone
     // Daily reset at midnight
     this.firstDailyRunResetCronJob = new Cron(
@@ -651,8 +651,10 @@ export class UpdateCheckCore {
       async () => {
         this.log.debug(`Is first daily run: ${this.firstDailyRun}`)
         try {
-          const updates = await this.checkUi()
-          onCheck(updates)
+          // The callback does the check itself. Checking here as well meant every
+          // scheduled check ran twice, and the second one reported an update that
+          // had just been installed as failed
+          await onCheck()
         } catch (ex: any) {
           this.log.error(ex)
         }
