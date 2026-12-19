@@ -69,7 +69,7 @@
   "dependencies": {
     "@homebridge/plugin-ui-utils": "^2.3.1",
     "cacheable-lookup": "^7.0.0",
-    "croner": "^11.1.0",
+    "croner": "^11.2.0",
     "jsonwebtoken": "^9.0.3",
     "semver": "^7.8.6"
   },
