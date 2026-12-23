@@ -17,15 +17,16 @@ Homebridge plugin that surfaces available Homebridge and plugin updates as HomeK
 ### Plugin Information
 
 - This plugin checks for updates to Homebridge and your installed plugins, and exposes the result to HomeKit. The plugin:
-  - reads your local Homebridge install and queries the public npm registry - no account or device is required
+  - asks your Homebridge UI which updates are available - no account or device is required
   - lets you choose which HomeKit sensor type represents "an update is available" (for example a motion, contact or occupancy sensor)
-  - can optionally expose the sensors over Matter as well as HomeKit
+  - uses Matter instead of HomeKit sensors when Matter is turned on in Homebridge `v2` (turn off **Enable Matter support** to keep the HomeKit sensors)
 
 ### Prerequisites
 
 - To use this plugin, you will need to already have:
   - [Node](https://nodejs.org): latest version of `v22`, `v24` or `v26` - any other major version is not supported.
   - [Homebridge](https://homebridge.io): `v1.11.4` or later, or `v2` - refer to link for more information and installation instructions.
+  - [Homebridge UI](https://github.com/homebridge/homebridge-config-ui-x): needed to find and install Homebridge and plugin updates.
 
 ### Setup
 
@@ -38,8 +39,10 @@ Homebridge plugin that surfaces available Homebridge and plugin updates as HomeK
 
 - A HomeKit sensor that trips when a Homebridge or plugin update is available
 - Your choice of sensor type for the indicator
-- A separate sensor that reports when an update check fails, or when an automatic update or restart fails
+- A separate sensor that reports when an automatic update or restart fails (only added when automatic updates are on)
 - Scheduled, automatic re-checks
+- Optional automatic updates for Homebridge, the Homebridge UI, plugins, Node.js and npm (off by default)
+- Optional time windows for automatic updates - see [How It Works](https://github.com/homebridge-plugins/homebridge-updater/wiki/How-It-Works#automatic-update-windows)
 
 ### Help/About
 

@@ -3,6 +3,7 @@
 ### Changed
 
 - fix(config): remove the direct npm updates setting, which had no effect
+- docs: say the homebridge ui is needed, and matter replaces homekit
 
 ## v3.2.0 (2026-12-23)
 

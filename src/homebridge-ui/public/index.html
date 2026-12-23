@@ -77,9 +77,9 @@
 <ul>
   <li>This plugin checks for updates to Homebridge and your installed plugins, and exposes the result to HomeKit. The plugin:</li>
   <ul>
-    <li>reads your local Homebridge install and queries the public npm registry - no account or device is required</li>
+    <li>asks your Homebridge UI which updates are available - no account or device is required</li>
     <li>lets you choose which HomeKit sensor type represents "an update is available" (for example a motion, contact or occupancy sensor)</li>
-    <li>can optionally expose the sensors over Matter as well as HomeKit</li>
+    <li>uses Matter instead of HomeKit sensors when Matter is turned on in Homebridge <code>v2</code> (turn off <strong>Enable Matter support</strong> to keep the HomeKit sensors)</li>
   </ul>
 </ul>
   <h5>Prerequisites</h5>
@@ -87,7 +87,8 @@
   <li>To use this plugin, you will need to already have:</li>
   <ul>
     <li><a href="https://nodejs.org" target="_blank">Node</a>: latest version of <code>v22</code>, <code>v24</code> or <code>v26</code> - any other major version is not supported.</li>
-    <li><a href="https://homebridge.io" target="_blank">Homebridge</a>: <code>v2</code> - refer to link for more information and installation instructions.</li>
+    <li><a href="https://homebridge.io" target="_blank">Homebridge</a>: <code>v1.11.4</code> or later, or <code>v2</code> - refer to link for more information and installation instructions.</li>
+    <li><a href="https://github.com/homebridge/homebridge-config-ui-x" target="_blank">Homebridge UI</a>: needed to find and install Homebridge and plugin updates.</li>
   </ul>
 </ul>
   <h5>Setup</h5>
@@ -101,8 +102,10 @@
 <ul>
   <li>A HomeKit sensor that trips when a Homebridge or plugin update is available</li>
   <li>Your choice of sensor type for the indicator</li>
-  <li>A separate sensor that reports when an update check itself failed</li>
+  <li>A separate sensor that reports when an automatic update or restart fails (only added when automatic updates are on)</li>
   <li>Scheduled, automatic re-checks</li>
+  <li>Optional automatic updates for Homebridge, the Homebridge UI, plugins, Node.js and npm (off by default)</li>
+  <li>Optional time windows for automatic updates - see <a href="https://github.com/homebridge-plugins/homebridge-updater/wiki/How-It-Works#automatic-update-windows" target="_blank">How It Works</a></li>
 </ul>
   <h5>Help/About</h5>
 <ul>
