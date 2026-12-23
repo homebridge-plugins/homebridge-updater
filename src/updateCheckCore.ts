@@ -14,6 +14,7 @@ import { LogLevel } from 'homebridge'
 import { gt, major, prerelease, valid } from 'semver'
 
 import { UiApi } from './ui-api.js'
+import { isUpdateWindowOpen, validUpdateWindows } from './update-windows.js'
 import { orderAutoUpdateTargets } from './utils.js'
 
 /** A remembered auto-update attempt, used to detect and stop restart loops (#257). */
@@ -45,6 +46,11 @@ export class UpdateCheckCore {
   public dockerUpdates: string[] = []
   public firstDailyRun: boolean = true
   private lastAutoUpdateFailed = false
+  private readonly failedUpdates = new Set<string>()
+  private nodeCheckFailed = false
+  private activeCheck?: Promise<number>
+  private readonly checkTimeoutMs = 10 * 60 * 1000
+  private readonly checkDeadlines = new WeakMap<AbortSignal, number>()
   /** Path to the file that remembers auto-update attempts across restarts. */
   private readonly autoUpdateStatePath: string
   /** How long (ms) to pause auto-updating a target that keeps coming back after a "successful" update. */
@@ -66,7 +72,54 @@ export class UpdateCheckCore {
     this.checkNpm = this.config.checkNpmUpdates ?? false
   }
 
-  async checkUi(): Promise<number> {
+  checkUi(): Promise<number> {
+    if (this.activeCheck) {
+      return this.activeCheck
+    }
+    const controller = new AbortController()
+    this.checkDeadlines.set(controller.signal, performance.now() + this.checkTimeoutMs)
+    let timer: ReturnType<typeof setTimeout>
+    const timeout = new Promise<never>((_resolve, reject) => {
+      const expire = () => {
+        const remaining = this.checkDeadlines.get(controller.signal)! - performance.now()
+        if (remaining > 0) {
+          timer = setTimeout(expire, Math.ceil(remaining))
+          return
+        }
+        controller.abort(new Error('Update check timed out after 10 minutes'))
+        this.lastAutoUpdateFailed = true
+        reject(controller.signal.reason)
+      }
+      timer = setTimeout(expire, this.checkTimeoutMs)
+    })
+    const pending = Promise.race([
+      this.runCheck(controller.signal),
+      timeout,
+    ]).finally(() => {
+      clearTimeout(timer)
+      if (this.activeCheck === pending) {
+        this.activeCheck = undefined
+      }
+    })
+    this.activeCheck = pending
+    return pending
+  }
+
+  private assertCheckActive(signal: AbortSignal): void {
+    signal.throwIfAborted()
+    if (performance.now() >= this.checkDeadlines.get(signal)!) {
+      this.lastAutoUpdateFailed = true
+      throw new Error('Update check timed out after 10 minutes')
+    }
+  }
+
+  private remainingCheckTime(signal: AbortSignal): number {
+    this.assertCheckActive(signal)
+    return Math.max(1, Math.floor(this.checkDeadlines.get(signal)! - performance.now()))
+  }
+
+  private async runCheck(signal: AbortSignal): Promise<number> {
+    let failedThisCheck = false
     this.lastAutoUpdateFailed = false
     this.log.debug('Searching for available updates ...')
     const isFirstDailyRun = this.firstDailyRun === true
@@ -111,6 +164,11 @@ export class UpdateCheckCore {
             req.destroy(new Error('the request timed out after 30 seconds'))
           })
         })
+        this.assertCheckActive(signal)
+        this.nodeCheckFailed = false
+        if (!gt(latestLtsVersion, currentVersion)) {
+          this.failedUpdates.delete('node')
+        }
         // Compare versions (semver)
         const semverCompare = (a: string, b: string) => {
           const pa = a.split('.').map(Number)
@@ -139,21 +197,33 @@ export class UpdateCheckCore {
             updateAvailable: true,
           })
           // Auto-update Node.js if enabled and supported
-          if (this.config.autoUpdateNode) {
+          if (this.config.autoUpdateNode && this.canStartAutoUpdate(signal)) {
             const { spawnSync } = await import('node:child_process')
+            this.assertCheckActive(signal)
             // Check if hb-service supports update-node
-            const help = spawnSync('hb-service', ['--help'], { encoding: 'utf8' })
+            const help = spawnSync('hb-service', ['--help'], {
+              encoding: 'utf8',
+              timeout: this.remainingCheckTime(signal),
+              killSignal: 'SIGKILL',
+            })
+            this.assertCheckActive(signal)
             if (help.stdout && help.stdout.includes('update-node')) {
               this.log.info('Attempting to auto-update Node.js using hb-service update-node ...')
+              const started = performance.now()
               const result = spawnSync('hb-service', ['update-node'], { encoding: 'utf8' })
+              // Installation must finish; exclude its duration from the check budget.
+              this.checkDeadlines.set(signal, this.checkDeadlines.get(signal)! + performance.now() - started)
               if (result.status === 0) {
+                this.failedUpdates.delete('node')
                 this.log.info('Node.js auto-update completed successfully. A system restart may be required.')
               } else {
-                this.lastAutoUpdateFailed = true
+                this.failedUpdates.add('node')
+                this.lastAutoUpdateFailed = failedThisCheck = true
                 this.log.error(`Node.js auto-update failed: ${result.stderr || result.stdout}`)
               }
             } else {
-              this.lastAutoUpdateFailed = true
+              this.failedUpdates.add('node')
+              this.lastAutoUpdateFailed = failedThisCheck = true
               this.log.warn('hb-service update-node is not supported on this system.')
             }
           }
@@ -161,18 +231,21 @@ export class UpdateCheckCore {
           this.log.debug(`Node.js is up to date (current: ${currentVersion}, latest LTS: ${latestLtsVersion})`)
         }
       } catch (err) {
-        this.lastAutoUpdateFailed = true
+        this.assertCheckActive(signal)
+        this.nodeCheckFailed = true
+        this.lastAutoUpdateFailed = failedThisCheck = true
         this.log.warn(`Failed to check Node.js updates: ${err}`)
       }
     }
 
     if (this.checkNpm) {
       try {
-        const currentNpmVersion = this.getLocalNpmVersion()
+        const currentNpmVersion = this.getLocalNpmVersion(signal)
         if (!currentNpmVersion) {
           this.log.debug('npm command is not available on this system; skipping npm update check.')
         } else {
           const latestNpmVersion = await this.getLatestNpmVersion()
+          this.assertCheckActive(signal)
           if (this.compareSemver(currentNpmVersion, latestNpmVersion) < 0) {
             const isNew = this.npmUpdates.length === 0 || !this.npmUpdates.includes(latestNpmVersion)
             const logLevel = isFirstDailyRun || isNew
@@ -187,10 +260,14 @@ export class UpdateCheckCore {
               updateAvailable: true,
             })
           } else {
+            if (valid(currentNpmVersion) && valid(latestNpmVersion)) {
+              this.failedUpdates.delete('npm')
+            }
             this.log.debug(`npm is up to date (current: ${currentNpmVersion}, latest: ${latestNpmVersion})`)
           }
         }
       } catch (err) {
+        this.assertCheckActive(signal)
         this.log.warn(`Failed to check npm updates: ${err}`)
       }
     }
@@ -199,8 +276,10 @@ export class UpdateCheckCore {
     if (this.respectDisabledPlugins) {
       try {
         ignoredPlugins = await this.uiApi.getIgnoredPlugins()
+        this.assertCheckActive(signal)
         this.log.debug(`Retrieved ${ignoredPlugins.length} ignored plugin(s) from homebridge-config-ui-x: ${ignoredPlugins.join(', ')}`)
       } catch (error) {
+        this.assertCheckActive(signal)
         this.log.warn(`Failed to retrieve ignored plugins list, filtering disabled: ${error}`)
         ignoredPlugins = []
       }
@@ -209,6 +288,10 @@ export class UpdateCheckCore {
     }
     if (this.checkHB) {
       const homebridge = await this.uiApi.getHomebridge()
+      this.assertCheckActive(signal)
+      if (!ignoredPlugins.includes('homebridge')) {
+        this.reconcileUpdateFailure(homebridge)
+      }
       if (homebridge.updateAvailable) {
         const isIgnored = this.respectDisabledPlugins && ignoredPlugins.includes('homebridge')
         if (!isIgnored) {
@@ -227,13 +310,23 @@ export class UpdateCheckCore {
     }
     if (this.checkHBUI || this.checkPlugins) {
       const plugins = await this.uiApi.getPlugins()
+      this.assertCheckActive(signal)
+      for (const plugin of plugins) {
+        if (plugin.name !== 'homebridge-config-ui-x' && this.checkPlugins && !ignoredPlugins.includes(plugin.name)) {
+          this.reconcileUpdateFailure(plugin)
+        }
+      }
       if (this.checkHBUI) {
         const homebridgeUiPlugins = plugins.filter(plugin => plugin.name === 'homebridge-config-ui-x')
         for (const homebridgeUI of homebridgeUiPlugins) {
           // The generic /api/plugins list only reflects the stable release for the
           // Homebridge UI. If the user has set the UI's own update policy to beta,
           // honour it here so a UI beta update is detected too (#255).
-          await this.applyHomebridgeUiBetaPolicy(homebridgeUI)
+          const policyChecked = await this.applyHomebridgeUiBetaPolicy(homebridgeUI, signal)
+          this.assertCheckActive(signal)
+          if (policyChecked && !ignoredPlugins.includes(homebridgeUI.name)) {
+            this.reconcileUpdateFailure(homebridgeUI)
+          }
           if (homebridgeUI.updateAvailable) {
             const isIgnored = this.respectDisabledPlugins && ignoredPlugins.includes('homebridge-config-ui-x')
             if (!isIgnored) {
@@ -291,6 +384,7 @@ export class UpdateCheckCore {
     }
     if (this.isDocker && this.checkDocker) {
       const docker = await this.uiApi.getDocker()
+      this.assertCheckActive(signal)
       if (docker.updateAvailable) {
         updatesAvailable.push(docker)
         const version: string = docker.latestVersion
@@ -315,13 +409,21 @@ export class UpdateCheckCore {
     } else {
       this.log.debug('Plugin filtering is disabled (respectDisabledPlugins: false)')
     }
-    await this.handleConfiguredAutoUpdates(updatesAvailable)
+    await this.handleConfiguredAutoUpdates(updatesAvailable, signal, failedThisCheck)
+    this.assertCheckActive(signal)
 
     return updatesAvailable.length
   }
 
   public getLastAutoUpdateFailed(): boolean {
-    return this.lastAutoUpdateFailed
+    return this.lastAutoUpdateFailed || this.nodeCheckFailed || this.failedUpdates.size > 0
+  }
+
+  private reconcileUpdateFailure(target: InstalledPlugin): void {
+    if (target.updateAvailable === false && valid(target.installedVersion) && valid(target.latestVersion)
+      && !gt(target.latestVersion, target.installedVersion)) {
+      this.failedUpdates.delete(target.name)
+    }
   }
 
   /**
@@ -331,18 +433,19 @@ export class UpdateCheckCore {
    * beta dist-tag only when it beats both the installed version and the stable
    * release, so a beta user is never sent backwards to an older stable (#255).
    */
-  private async applyHomebridgeUiBetaPolicy(homebridgeUI: InstalledPlugin): Promise<void> {
+  private async applyHomebridgeUiBetaPolicy(homebridgeUI: InstalledPlugin, signal: AbortSignal): Promise<boolean> {
     if (this.uiApi.getHomebridgeUiUpdatePolicy() !== 'beta' || !homebridgeUI.installedVersion) {
-      return
+      return true
     }
     try {
       const distTags = await this.uiApi.getNpmDistTags('homebridge-config-ui-x')
+      this.assertCheckActive(signal)
       // Stay on the same prerelease line if already on one, otherwise track beta.
       const installedTag = prerelease(homebridgeUI.installedVersion)?.[0]?.toString()
       const targetTag = installedTag ?? 'beta'
       const candidate = distTags[targetTag]
       if (!candidate) {
-        return
+        return true
       }
       const beatsInstalled = gt(candidate, homebridgeUI.installedVersion)
       const beatsStable = !homebridgeUI.updateAvailable || !homebridgeUI.latestVersion || gt(candidate, homebridgeUI.latestVersion)
@@ -351,18 +454,43 @@ export class UpdateCheckCore {
         homebridgeUI.updateAvailable = true
         this.log.debug(`Homebridge UI beta update available on tag '${targetTag}': ${candidate}`)
       }
+      return true
     } catch (e) {
+      this.assertCheckActive(signal)
       this.log.debug(`Failed to check Homebridge UI beta updates: ${e}`)
+      return false
     }
   }
 
-  private async handleConfiguredAutoUpdates(updatesAvailable: InstalledPlugin[]): Promise<void> {
+  private canStartAutoUpdate(signal: AbortSignal): boolean {
+    this.assertCheckActive(signal)
+    if (this.config.autoUpdateWindowsEnabled !== true) {
+      return true
+    }
+    if (!validUpdateWindows(this.config.autoUpdateWindows)) {
+      this.lastAutoUpdateFailed = true
+      this.log.error('Automatic updates paused: configure at least one valid update window with different start and end times.')
+      return false
+    }
+    if (!isUpdateWindowOpen(this.config.autoUpdateWindows)) {
+      this.log.debug('Automatic updates deferred: outside the configured update windows.')
+      return false
+    }
+    return true
+  }
+
+  private async handleConfiguredAutoUpdates(updatesAvailable: InstalledPlugin[], signal: AbortSignal, failedThisCheck: boolean): Promise<void> {
+    this.assertCheckActive(signal)
     const shouldAutoUpdateHomebridge = this.config.autoUpdateHomebridge === true
     const shouldAutoUpdateUi = this.config.autoUpdateHomebridgeUI === true
     const shouldAutoUpdatePlugins = this.config.autoUpdatePlugins === true
     const shouldAutoUpdateNpm = this.config.autoUpdateNpm === true
 
     if (!shouldAutoUpdateHomebridge && !shouldAutoUpdateUi && !shouldAutoUpdatePlugins && !shouldAutoUpdateNpm) {
+      return
+    }
+
+    if (!this.canStartAutoUpdate(signal)) {
       return
     }
 
@@ -408,8 +536,9 @@ export class UpdateCheckCore {
       return
     }
 
-    if (shouldAutoUpdateNpm && !this.getLocalNpmVersion()) {
-      this.lastAutoUpdateFailed = true
+    if (shouldAutoUpdateNpm && !this.getLocalNpmVersion(signal)) {
+      this.failedUpdates.add('npm')
+      this.lastAutoUpdateFailed = failedThisCheck = true
       this.log.warn('autoUpdateNpm is enabled, but npm is not available on this system.')
     }
 
@@ -417,7 +546,8 @@ export class UpdateCheckCore {
     const allowDirectNpmUpdates = this.config.allowDirectNpmUpdates === true
     const hasNonNpmTargets = autoUpdateTargets.some(target => target.name !== 'npm')
     if (hasNonNpmTargets && !hasUiApi && !allowDirectNpmUpdates) {
-      this.lastAutoUpdateFailed = true
+      autoUpdateTargets.forEach(target => this.failedUpdates.add(target.name))
+      this.lastAutoUpdateFailed = failedThisCheck = true
       this.log.warn('Auto-update is enabled, but homebridge-config-ui-x is not configured and allowDirectNpmUpdates is disabled.')
       return
     }
@@ -433,7 +563,8 @@ export class UpdateCheckCore {
         && record.attempts >= 1
         && (now - record.lastAttempt) < this.autoUpdateLoopCooldownMs
       if (looping) {
-        this.lastAutoUpdateFailed = true
+        this.failedUpdates.add(target.name)
+        this.lastAutoUpdateFailed = failedThisCheck = true
         this.log.warn(`Skipping auto-update of ${target.name} to ${target.latestVersion}: it was already updated but is still reported as out of date, so repeating it would just restart Homebridge in a loop. Please update ${target.name} from the Homebridge UI or your usual method. Auto-update of this version is paused for 24 hours.`)
         return false
       }
@@ -447,6 +578,7 @@ export class UpdateCheckCore {
 
     if (hasUiApi && targetsToApply.some(target => target.name !== 'npm')) {
       await this.uiApi.createBackup()
+      this.assertCheckActive(signal)
     }
 
     let successfulUpdates = 0
@@ -455,9 +587,12 @@ export class UpdateCheckCore {
     // The UI's own update goes last: once it lands, the UI restarts itself,
     // and that exit kills any npm run it still has in flight (#278).
     for (const target of orderAutoUpdateTargets(targetsToApply)) {
-      const { updated, selfRestarted } = await this.applyAutoUpdate(target)
-      // Record the attempt regardless of the reported result: the real test of
-      // success is whether the target is still out of date on the next check.
+      // Recheck after backups and each package; never interrupt an active install.
+      if (!this.canStartAutoUpdate(signal)) {
+        break
+      }
+      // Reserve the attempt before submission: a timed-out request can still
+      // install, so later checks must not submit the same version again.
       const previous = state[target.name]
       const sameVersion = previous?.version === target.latestVersion
       state[target.name] = {
@@ -468,13 +603,19 @@ export class UpdateCheckCore {
         firstAttempt: sameVersion ? previous.firstAttempt : now,
         lastAttempt: now,
       }
+      this.saveAutoUpdateState(state)
+      this.failedUpdates.add(target.name)
+      const { updated, selfRestarted } = await this.applyAutoUpdate(target)
+      this.assertCheckActive(signal)
       if (updated) {
         successfulUpdates++
+        this.failedUpdates.delete(target.name)
         if (selfRestarted) {
           uiApiHandledRestart = true
         }
       } else {
-        this.lastAutoUpdateFailed = true
+        this.failedUpdates.add(target.name)
+        this.lastAutoUpdateFailed = failedThisCheck = true
       }
     }
 
@@ -484,9 +625,13 @@ export class UpdateCheckCore {
     // restart here for the direct-npm fallback path to avoid a double restart.
     if (successfulUpdates > 0 && !uiApiHandledRestart && this.config.autoRestartAfterUpdates === true) {
       const restarted = await this.uiApi.restartHomebridge()
+      this.assertCheckActive(signal)
       if (!restarted) {
-        this.lastAutoUpdateFailed = true
+        this.lastAutoUpdateFailed = failedThisCheck = true
       }
+    }
+    if (successfulUpdates > 0 && !failedThisCheck) {
+      this.lastAutoUpdateFailed = false
     }
   }
 
@@ -555,8 +700,13 @@ export class UpdateCheckCore {
     return { updated: await this.uiApi.updatePlugin(target.name, target.latestVersion), selfRestarted: false }
   }
 
-  private getLocalNpmVersion(): string | undefined {
-    const result = spawnSync('npm', ['--version'], { encoding: 'utf8' })
+  private getLocalNpmVersion(signal: AbortSignal): string | undefined {
+    const result = spawnSync('npm', ['--version'], {
+      encoding: 'utf8',
+      timeout: this.remainingCheckTime(signal),
+      killSignal: 'SIGKILL',
+    })
+    this.assertCheckActive(signal)
     if (result.error || result.status !== 0) {
       return undefined
     }

@@ -1,3 +1,9 @@
+## v3.1.17 (Pending Release)
+
+### Changed
+
+- feat: add configurable automatic update windows
+
 ## v3.1.16 (2026-12-19)
 
 ### Changed
