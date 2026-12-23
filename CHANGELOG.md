@@ -2,7 +2,8 @@
 
 ### Changed
 
-- feat: add configurable automatic update windows
+- feat: add configurable automatic update windows (#303) (@sgorman71)
+- chore(deps): dependency updates
 
 ## v3.1.16 (2026-12-19)
 
