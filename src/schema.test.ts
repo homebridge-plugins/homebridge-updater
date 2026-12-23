@@ -164,4 +164,13 @@ describe('config schema validation', () => {
       })).toBe(false)
     }
   })
+
+  /**
+   * Without the Homebridge UI the plugin cannot see which plugins have updates,
+   * so a setting to install them another way never had anything to install.
+   */
+  it('does not offer the direct npm updates setting, which had no effect', () => {
+    const file = fs.readFileSync(path.resolve(__dirname, '../config.schema.json'), 'utf8')
+    expect(file).not.toContain('allowDirectNpmUpdates')
+  })
 })

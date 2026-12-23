@@ -25,7 +25,6 @@ export interface PluginUpdatePlatformConfig {
   autoUpdateHomebridge?: boolean
   autoUpdateHomebridgeUI?: boolean
   autoUpdatePlugins?: boolean
-  allowDirectNpmUpdates?: boolean
   autoRestartAfterUpdates?: boolean
   autoUpdateSkipMajorVersions?: boolean
   failureSensorType?: string

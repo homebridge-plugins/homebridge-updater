@@ -1,3 +1,9 @@
+## v3.2.1 (Pending Release)
+
+### Changed
+
+- fix(config): remove the direct npm updates setting, which had no effect
+
 ## v3.2.0 (2026-12-23)
 
 ### Changed

@@ -543,14 +543,6 @@ export class UpdateCheckCore {
     }
 
     const hasUiApi = this.uiApi.isConfigured()
-    const allowDirectNpmUpdates = this.config.allowDirectNpmUpdates === true
-    const hasNonNpmTargets = autoUpdateTargets.some(target => target.name !== 'npm')
-    if (hasNonNpmTargets && !hasUiApi && !allowDirectNpmUpdates) {
-      autoUpdateTargets.forEach(target => this.failedUpdates.add(target.name))
-      this.lastAutoUpdateFailed = failedThisCheck = true
-      this.log.warn('Auto-update is enabled, but homebridge-config-ui-x is not configured and allowDirectNpmUpdates is disabled.')
-      return
-    }
 
     // Loop guard: skip any target we already updated to this same version that is
     // STILL reported as out of date. Repeating it would just restart Homebridge in
@@ -622,7 +614,7 @@ export class UpdateCheckCore {
     this.saveAutoUpdateState(state)
 
     // The Homebridge UI restarts itself after the updates it applies, so only
-    // restart here for the direct-npm fallback path to avoid a double restart.
+    // restart here when npm alone was updated, to avoid a double restart.
     if (successfulUpdates > 0 && !uiApiHandledRestart && this.config.autoRestartAfterUpdates === true) {
       const restarted = await this.uiApi.restartHomebridge()
       this.assertCheckActive(signal)
@@ -675,29 +667,18 @@ export class UpdateCheckCore {
   /**
    * Apply a single auto-update.
    *
-   * When the Homebridge UI is configured, homebridge / the UI / plugins are updated
-   * through its plugin management, which installs into the correct plugin path AND
-   * restarts on its own (`selfRestarted: true`). npm itself is not a Homebridge
-   * package, so it always uses the direct npm path. The direct npm path is otherwise
-   * only reached when the UI API is unavailable and allowDirectNpmUpdates is enabled.
+   * homebridge / the UI / plugins are updated through the Homebridge UI's plugin
+   * management, which installs into the correct plugin path AND restarts on its own
+   * (`selfRestarted: true`). npm itself is not a Homebridge package, so it is always
+   * installed directly.
    */
   private async applyAutoUpdate(target: InstalledPlugin): Promise<{ updated: boolean, selfRestarted: boolean }> {
     if (target.name === 'npm') {
       return { updated: await this.uiApi.updateNpm(target.latestVersion), selfRestarted: false }
     }
 
-    if (this.uiApi.isConfigured()) {
-      const queued = await this.uiApi.triggerUpdate(target.name, target.latestVersion)
-      return { updated: queued, selfRestarted: queued }
-    }
-
-    // Fallback: direct npm (only reached when the UI API is not configured; the
-    // caller has already checked allowDirectNpmUpdates in that case).
-    this.log.info(`Attempting to auto-update ${target.name} to ${target.latestVersion} directly via npm`)
-    if (target.name === 'homebridge') {
-      return { updated: await this.uiApi.updateHomebridge(target.latestVersion), selfRestarted: false }
-    }
-    return { updated: await this.uiApi.updatePlugin(target.name, target.latestVersion), selfRestarted: false }
+    const queued = await this.uiApi.triggerUpdate(target.name, target.latestVersion)
+    return { updated: queued, selfRestarted: queued }
   }
 
   private getLocalNpmVersion(signal: AbortSignal): string | undefined {

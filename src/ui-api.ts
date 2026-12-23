@@ -308,24 +308,6 @@ export class UiApi {
     return dockerInfo
   }
 
-  public async updateHomebridge(targetVersion?: string): Promise<boolean> {
-    this.log.info(`Attempting to update Homebridge${targetVersion
-      ? ` to ${targetVersion}`
-      : ' to latest version'}`)
-
-    try {
-      const args = ['install', '-g', `homebridge${targetVersion
-        ? `@${targetVersion}`
-        : '@latest'}`]
-      const result = await this.runNpmCommand(args)
-      this.log.info(`Homebridge update command completed successfully (${result})`)
-      return true
-    } catch (error) {
-      this.log.error(`Failed to update Homebridge: ${error}`)
-      return false
-    }
-  }
-
   /**
    * Ask the Homebridge UI to update a package (`homebridge`, `homebridge-config-ui-x`
    * or a plugin) through its own plugin management. Unlike a direct `npm install -g`,
@@ -363,24 +345,6 @@ export class UiApi {
       return false
     } catch (error) {
       this.log.error(`Failed to queue update for ${packageName} via the Homebridge UI: ${error}`)
-      return false
-    }
-  }
-
-  public async updatePlugin(pluginName: string, targetVersion?: string): Promise<boolean> {
-    this.log.info(`Attempting to update plugin ${pluginName}${targetVersion
-      ? ` to ${targetVersion}`
-      : ' to latest version'}`)
-
-    try {
-      const args = ['install', '-g', `${pluginName}${targetVersion
-        ? `@${targetVersion}`
-        : '@latest'}`]
-      const result = await this.runNpmCommand(args)
-      this.log.info(`Plugin ${pluginName} update command completed successfully (${result})`)
-      return true
-    } catch (error) {
-      this.log.error(`Failed to update plugin ${pluginName}: ${error}`)
       return false
     }
   }

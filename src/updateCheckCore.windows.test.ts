@@ -165,20 +165,20 @@ describe('production automatic update window enforcement', () => {
 
   it('does not submit another package or restart after an expired install completes', async () => {
     let finish!: (value: boolean) => void
-    vi.mocked(core.uiApi.isConfigured).mockReturnValue(false)
-    core.config.allowDirectNpmUpdates = true
+    core.config.autoUpdateNpm = true
     core.config.autoRestartAfterUpdates = true
-    vi.spyOn(core.uiApi, 'updatePlugin').mockImplementationOnce(() => new Promise((resolve) => {
+    vi.spyOn(core.uiApi, 'updateNpm').mockImplementationOnce(() => new Promise((resolve) => {
       finish = resolve
     }))
     const restart = vi.spyOn(core.uiApi, 'restartHomebridge').mockResolvedValue(true)
-    const first = check(target('homebridge-one'), target('homebridge-two'))
+    const first = check(target('npm'), target('homebridge-two'))
     const rejection = expect(first).rejects.toThrow('timed out')
     await vi.advanceTimersByTimeAsync(10 * 60_000)
     await rejection
     finish(true)
     await vi.advanceTimersByTimeAsync(0)
-    expect(core.uiApi.updatePlugin).toHaveBeenCalledOnce()
+    expect(core.uiApi.updateNpm).toHaveBeenCalledOnce()
+    expect(core.uiApi.triggerUpdate).not.toHaveBeenCalled()
     expect(restart).not.toHaveBeenCalled()
     expect(core.getLastAutoUpdateFailed()).toBe(true)
   })
@@ -415,15 +415,14 @@ describe('production automatic update window enforcement', () => {
   })
 
   it('allows a required service restart after the window closes', async () => {
-    vi.mocked(core.uiApi.isConfigured).mockReturnValue(false)
-    core.config.allowDirectNpmUpdates = true
+    core.config.autoUpdateNpm = true
     core.config.autoRestartAfterUpdates = true
-    vi.spyOn(core.uiApi, 'updatePlugin').mockImplementation(async () => {
+    vi.spyOn(core.uiApi, 'updateNpm').mockImplementation(async () => {
       vi.setSystemTime(new Date(2026, 11, 20, 5))
       return true
     })
     const restart = vi.spyOn(core.uiApi, 'restartHomebridge').mockResolvedValue(true)
-    await check(target('homebridge-example'))
+    await check(target('npm'))
     expect(restart).toHaveBeenCalledOnce()
   })
 })
