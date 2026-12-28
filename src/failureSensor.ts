@@ -32,6 +32,11 @@ export class FailureSensor {
     }
   }
 
+  /** The sensor behind this one, for {@link PluginUpdateMatterPlatform}. */
+  get sensor(): SensorProtocol {
+    return this.protocolSensor
+  }
+
   /**
    * Set the failure sensor state
    * @param failed - true if failure detected, false for normal operation

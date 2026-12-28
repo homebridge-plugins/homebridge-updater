@@ -54,6 +54,7 @@ function fakeApi(): { api: API, registered: any[] } {
       registerPlatformAccessories: async (_plugin: string, _platform: string, accessories: any[]) => {
         registered.push(...accessories)
       },
+      getAccessoryState: async () => ({}),
       updateAccessoryState: vi.fn(async () => {}),
     },
   } as unknown as API

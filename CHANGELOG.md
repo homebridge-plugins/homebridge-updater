@@ -4,6 +4,7 @@
 
 - fix: keep homebridge running when matter is turned off in this plugin, but on in homebridge
 - fix(matter): keep homebridge running when the sensor can not be added to matter
+- fix(matter): keep the homekit sensors until the matter ones are really published
 
 ## v3.2.1 (2026-12-27)
 

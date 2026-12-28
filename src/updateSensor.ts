@@ -19,7 +19,7 @@ export class UpdateSensor {
   private readonly api: API
   private readonly updateCore: UpdateCheckCore
   private readonly protocol: 'hap' | 'matter'
-  private readonly sensor: SensorProtocol
+  readonly sensor: SensorProtocol
   private readonly onFailureStateChange?: (failed: boolean) => void
   private accessory?: PlatformAccessory
   private registered = false

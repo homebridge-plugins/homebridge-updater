@@ -1,6 +1,11 @@
-import { describe, expect, it, vi } from 'vitest'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 
-import { PLATFORM_NAME, PLUGIN_NAME } from './settings.js'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { PluginUpdateMatterPlatform } from './Platform.Matter.js'
+import { FAILURE_SENSOR_UUID_KEY, LEGACY_UPDATE_SENSOR_UUID_KEY, PLATFORM_NAME, PLUGIN_NAME, UPDATE_SENSOR_UUID_KEY } from './settings.js'
 
 /**
  * Unit tests for the stale HAP accessory cleanup in PluginUpdateMatterPlatform.
@@ -172,5 +177,149 @@ describe('pluginUpdateMatterPlatform stale HAP cleanup', () => {
     removeStaleAccessories()
 
     expect(unregisterCalls).toHaveLength(0)
+  })
+})
+
+/**
+ * Matter can be on for the bridge and still not work: its server did not start, or
+ * Homebridge drops the accessory. The HomeKit sensors were removed all the same,
+ * with their room and automations, and nothing took their place.
+ */
+describe('the homekit sensors that matter replaces', () => {
+  let storagePath: string
+  let shutdown: () => void
+
+  beforeEach(() => {
+    storagePath = mkdtempSync(join(tmpdir(), 'updater-matter-'))
+    writeFileSync(join(storagePath, 'config.json'), '{"platforms":[]}')
+    vi.useFakeTimers()
+  })
+
+  afterEach(() => {
+    shutdown()
+    vi.useRealTimers()
+    rmSync(storagePath, { force: true, recursive: true })
+  })
+
+  async function start(matter: { register: () => Promise<void>, state: () => unknown }, keys: string[]) {
+    const listeners: Record<string, Array<() => void>> = {}
+    const removed: string[] = []
+    const log: any = {
+      debug: vi.fn(),
+      error: vi.fn(),
+      info: vi.fn(),
+      warn: vi.fn(),
+    }
+    const api: any = {
+      hap: {
+        Characteristic: { ContactSensorState: 'ContactSensorState' },
+        Service: { ContactSensor: 'ContactSensor' },
+        uuid: {
+          generate: (key: string) => `uuid-${key}`,
+        },
+      },
+      matter: {
+        deviceTypes: {
+          ContactSensor: {
+            requirements: {},
+            with: () => ({}),
+          },
+        },
+        getAccessoryState: async () => matter.state(),
+        registerPlatformAccessories: matter.register,
+        updateAccessoryState: async () => {},
+        uuid: {
+          generate: (name: string) => `matter-${name}`,
+        },
+      },
+      on: (name: string, callback: () => void) => {
+        (listeners[name] ??= []).push(callback)
+      },
+      unregisterPlatformAccessories: (_plugin: string, _platform: string, accessories: any[]) => {
+        removed.push(...accessories.map(accessory => accessory.displayName))
+      },
+      user: {
+        storagePath: () => storagePath,
+      },
+    }
+    const emit = (name: string) => listeners[name].forEach(listener => listener())
+    shutdown = () => emit('shutdown')
+
+    const platform: any = new PluginUpdateMatterPlatform(log, { autoUpdatePlugins: true, sensorType: 'contact' } as any, api)
+    const states: Record<string, unknown> = {}
+    for (const key of keys) {
+      platform.configureAccessory({
+        UUID: `uuid-${key}`,
+        displayName: key,
+        getService: () => ({
+          setCharacteristic: (_type: unknown, value: unknown) => {
+            states[key] = value
+          },
+        }),
+      })
+    }
+    platform.updateSensor.updateCore.checkUi = async () => 1
+    emit('didFinishLaunching')
+    const removedAtStart = [...removed]
+    await vi.advanceTimersByTimeAsync(6000)
+    await platform.updateSensor.doCheck()
+    return { log, removed, removedAtStart, states }
+  }
+
+  const both = [UPDATE_SENSOR_UUID_KEY, FAILURE_SENSOR_UUID_KEY]
+
+  it('are removed once the matter sensors are really there', async () => {
+    let published = false
+    setTimeout(() => {
+      published = true
+    }, 1200)
+    const { log, removed, removedAtStart } = await start({
+      register: async () => {},
+      state: () => published
+        ? { stateValue: true }
+        : undefined,
+    }, both)
+
+    expect(removedAtStart).toEqual([])
+    expect(removed).toEqual(both)
+    expect(log.warn).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    [
+      'the matter server did not start',
+      {
+        register: async () => {
+          throw new Error('failed to start')
+        },
+        // the sensor restored from the cache may still be readable
+        state: () => ({ stateValue: true }),
+      },
+    ],
+    [
+      'homebridge drops the matter sensors',
+      {
+        register: async () => {},
+        state: () => undefined,
+      },
+    ],
+  ])('stay, and keep working, when %s', async (_name, matter) => {
+    const { removed, states } = await start(matter, both)
+
+    expect(removed).toEqual([])
+    expect(states).toEqual({ [UPDATE_SENSOR_UUID_KEY]: 1, [FAILURE_SENSOR_UUID_KEY]: 0 })
+  })
+
+  it('keeps the legacy one of two update sensors, as homekit mode does', async () => {
+    const { removed, states } = await start(
+      {
+        register: async () => {},
+        state: () => undefined,
+      },
+      [UPDATE_SENSOR_UUID_KEY, LEGACY_UPDATE_SENSOR_UUID_KEY],
+    )
+
+    expect(removed).toEqual([UPDATE_SENSOR_UUID_KEY])
+    expect(states).toEqual({ [LEGACY_UPDATE_SENSOR_UUID_KEY]: 1 })
   })
 })

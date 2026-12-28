@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import { createPlatformProxy, describeError, isFailureSensorEnabled, orderAutoUpdateTargets } from './utils.js'
 
@@ -129,6 +129,24 @@ describe('createPlatformProxy', () => {
 
     expect(hapConstructed).toHaveLength(1)
     expect(matterConstructed).toHaveLength(0)
+  })
+
+  it('should fall back to HAP when Matter is on for external accessories only', () => {
+    const HAPPlatform = vi.fn()
+    const MatterPlatform = vi.fn()
+    const ProxyCtor = createPlatformProxy(HAPPlatform, MatterPlatform)
+
+    void new ProxyCtor({
+      debug: vi.fn(),
+    }, {}, {
+      matter: {},
+      isMatterAvailable: () => true,
+      isMatterEnabled: () => true,
+      isMatterExternalsOnly: () => true,
+    })
+
+    expect(HAPPlatform).toHaveBeenCalledOnce()
+    expect(MatterPlatform).not.toHaveBeenCalled()
   })
 
   it('should use Matter when isMatter* APIs are unavailable but matter API exists', () => {

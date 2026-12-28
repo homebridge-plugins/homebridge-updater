@@ -10,6 +10,10 @@ export interface SensorProtocol {
   configure: (accessory: PlatformAccessory) => void
   setState: (state: boolean) => void
   updateName?: (name: string) => void
+  /** Matter only: whether the sensor is really there. Never rejects. */
+  published?: Promise<boolean>
+  /** Matter only: show the state on this HomeKit accessory instead. */
+  useHomeKit?: (accessory: PlatformAccessory) => void
 }
 
 export interface SensorOptions {
@@ -137,6 +141,10 @@ export class HAPSensor implements SensorProtocol {
 }
 
 export class MatterSensor implements SensorProtocol {
+  published: Promise<boolean> = Promise.resolve(false)
+  private homeKitSensor?: HAPSensor
+  private tripped = false
+  private readonly options: SensorOptions
   private readonly log: Logging
   private readonly api: API
   private readonly sensorType: string
@@ -152,6 +160,7 @@ export class MatterSensor implements SensorProtocol {
   private registered: boolean = false
 
   constructor(options: SensorOptions) {
+    this.options = options
     this.log = options.log
     this.api = options.api
     this.sensorType = options.sensorType || 'motion'
@@ -395,7 +404,7 @@ export class MatterSensor implements SensorProtocol {
       clusters,
     }
     this.registered = true
-    void this.register(matterAccessory)
+    this.published = this.register(matterAccessory)
   }
 
   /**
@@ -403,16 +412,34 @@ export class MatterSensor implements SensorProtocol {
    * not start. An unhandled rejection stops Homebridge, with the HomeKit
    * accessories of every plugin, so this never rejects.
    */
-  private async register(accessory: MatterAccessory): Promise<void> {
+  private async register(accessory: MatterAccessory): Promise<boolean> {
     try {
       await this.api.matter!.registerPlatformAccessories(PLUGIN_NAME, PLATFORM_NAME, [accessory])
+      // Homebridge can also accept a registration and then not publish it, so
+      // read the sensor back. Older versions finish a moment after the call.
+      for (let i = 0; i < 10; i++) {
+        if (await this.api.matter!.getAccessoryState(accessory.UUID, this.matterInfo.cluster)) {
+          return true
+        }
+        await new Promise(resolve => setTimeout(resolve, 500))
+      }
+      this.log.warn(`Homebridge did not add the sensor '${accessory.displayName}' to Matter`)
     } catch (error) {
       this.uuid = undefined
       this.log.warn(`Could not add the sensor '${accessory.displayName}' to Matter: ${describeError(error)}`)
     }
+    return false
+  }
+
+  useHomeKit(accessory: PlatformAccessory): void {
+    this.homeKitSensor = new HAPSensor(this.options)
+    this.homeKitSensor.configure(accessory)
+    this.homeKitSensor.setState(this.tripped)
   }
 
   setState(tripped: boolean): void {
+    this.tripped = tripped
+    this.homeKitSensor?.setState(tripped)
     if (!this.uuid || !this.api.matter) {
       return
     }
