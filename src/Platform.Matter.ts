@@ -1,8 +1,9 @@
-import type { API, Logging, PlatformAccessory, PlatformConfig } from 'homebridge'
+import type { API, Logging, MatterAccessory, PlatformAccessory, PlatformConfig } from 'homebridge'
 
 import type { SensorProtocol } from './sensorBase.js'
 
 import { FailureSensor } from './failureSensor.js'
+import { removeFromMatterAfterLaunch } from './sensorBase.js'
 import { FAILURE_SENSOR_UUID_KEY, LEGACY_UPDATE_SENSOR_UUID_KEY, PLATFORM_NAME, PLUGIN_NAME, UPDATE_SENSOR_UUID_KEY } from './settings.js'
 import { UpdateSensor } from './updateSensor.js'
 import { isFailureSensorEnabled } from './utils.js'
@@ -28,12 +29,25 @@ export class PluginUpdateMatterPlatform {
     })
     // Register the failure sensor as a separate Matter device only when enabled
     if (isFailureSensorEnabled(config)) {
-      const deviceName = (config as any).name || 'Plugin Update Check'
-      const failureDeviceName = `${deviceName} Failure`
-      this.failureSensor.configure({ displayName: failureDeviceName } as any)
+      this.failureSensor.configure({ displayName: this.failureDeviceName } as any)
     }
     // Defer removal of stale HAP accessories until the bridge is fully initialized
     api.on('didFinishLaunching', this.removeStaleAccessories.bind(this))
+  }
+
+  private get failureDeviceName(): string {
+    return `${(this.config as any).name || 'Plugin Update Check'} Failure`
+  }
+
+  /**
+   * Called by Homebridge for each Matter sensor it restored from its cache.
+   * Registering a sensor again takes over the restored one, so only a failure
+   * sensor that has been turned off needs anything.
+   */
+  configureMatterAccessory(accessory: MatterAccessory): void {
+    if (!isFailureSensorEnabled(this.config) && accessory.UUID === this.api.matter?.uuid.generate(this.failureDeviceName)) {
+      removeFromMatterAfterLaunch(this.log, this.api, accessory)
+    }
   }
 
   /**

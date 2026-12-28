@@ -1,4 +1,4 @@
-import type { PlatformConfig } from 'homebridge'
+import type { MatterAccessory, PlatformConfig } from 'homebridge'
 
 import type { PluginUpdatePlatformConfig } from './configTypes.js'
 
@@ -137,6 +137,10 @@ export function createPlatformProxy(HAPPlatform: any, MatterPlatform: any): any 
 
     configureAccessory(...args: any[]): any {
       return this.impl?.configureAccessory?.(...args)
+    }
+
+    configureMatterAccessory(accessory: MatterAccessory): void {
+      this.impl?.configureMatterAccessory?.(accessory)
     }
   }
 }

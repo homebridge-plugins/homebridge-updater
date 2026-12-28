@@ -1,6 +1,7 @@
-import type { API, DynamicPlatformPlugin, Logging, PlatformAccessory, PlatformConfig } from 'homebridge'
+import type { API, DynamicPlatformPlugin, Logging, MatterAccessory, PlatformAccessory, PlatformConfig } from 'homebridge'
 
 import { FailureSensor } from './failureSensor.js'
+import { removeFromMatterAfterLaunch } from './sensorBase.js'
 import { FAILURE_SENSOR_UUID_KEY, LEGACY_UPDATE_SENSOR_UUID_KEY, PLATFORM_NAME, PLUGIN_NAME, UPDATE_SENSOR_UUID_KEY } from './settings.js'
 import { UpdateSensor } from './updateSensor.js'
 import { isFailureSensorEnabled } from './utils.js'
@@ -101,6 +102,11 @@ export class PluginUpdatePlatform implements DynamicPlatformPlugin {
     this.failureSensor.configure(failureAccessory)
     this.api.registerPlatformAccessories(PLUGIN_NAME, PLATFORM_NAME, [failureAccessory])
     this.failureSensorRegistered = true
+  }
+
+  /** A cached Matter sensor in HomeKit mode is from before Matter was turned off in this plugin. */
+  configureMatterAccessory(accessory: MatterAccessory): void {
+    removeFromMatterAfterLaunch(this.log, this.api, accessory)
   }
 
   // Handle cached accessories: restore event and delegate configuration

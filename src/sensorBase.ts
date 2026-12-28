@@ -22,6 +22,21 @@ export interface SensorOptions {
   sensorType?: string
 }
 
+/**
+ * Homebridge puts its cached Matter accessories back by itself at every start, so
+ * a sensor that is no longer wanted stays in the Home app until it is removed here.
+ */
+export function removeFromMatterAfterLaunch(log: Logging, api: API, accessory: MatterAccessory): void {
+  api.on('didFinishLaunching', async () => {
+    try {
+      await api.matter?.unregisterPlatformAccessories(PLUGIN_NAME, PLATFORM_NAME, [accessory])
+      log.info(`Removed the sensor '${accessory.displayName}' from Matter, as it is turned off`)
+    } catch (error) {
+      log.warn(`Could not remove the sensor '${accessory.displayName}' from Matter: ${describeError(error)}`)
+    }
+  })
+}
+
 // HAP implementation
 export class HAPSensor implements SensorProtocol {
   private readonly log: Logging
