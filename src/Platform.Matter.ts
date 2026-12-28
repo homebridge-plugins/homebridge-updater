@@ -35,17 +35,28 @@ export class PluginUpdateMatterPlatform {
     api.on('didFinishLaunching', this.removeStaleAccessories.bind(this))
   }
 
+  private get deviceName(): string {
+    return (this.config as any).name || 'Plugin Update Check'
+  }
+
   private get failureDeviceName(): string {
-    return `${(this.config as any).name || 'Plugin Update Check'} Failure`
+    return `${this.deviceName} Failure`
   }
 
   /**
    * Called by Homebridge for each Matter sensor it restored from its cache.
-   * Registering a sensor again takes over the restored one, so only a failure
-   * sensor that has been turned off needs anything.
+   * Registering a sensor again takes over the restored one. What is left is a
+   * failure sensor that has been turned off, or a sensor from before the name in
+   * the config was changed, as the id of a Matter sensor is made from its name.
    */
   configureMatterAccessory(accessory: MatterAccessory): void {
-    if (!isFailureSensorEnabled(this.config) && accessory.UUID === this.api.matter?.uuid.generate(this.failureDeviceName)) {
+    const inUse = [
+      this.deviceName,
+      ...(isFailureSensorEnabled(this.config)
+        ? [this.failureDeviceName]
+        : []),
+    ]
+    if (!inUse.some(name => accessory.UUID === this.api.matter?.uuid.generate(name))) {
       removeFromMatterAfterLaunch(this.log, this.api, accessory)
     }
   }

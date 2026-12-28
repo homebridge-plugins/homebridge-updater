@@ -138,6 +138,13 @@ describe('matter sensors that homebridge restores from its cache', () => {
     expect(registered).toEqual([UPDATE.UUID])
   })
 
+  it('are replaced when the name in the config is changed', async () => {
+    const { registered, removed } = await restart({ autoUpdatePlugins: true, name: 'New name' })
+
+    expect(removed).toEqual([UPDATE.UUID, FAILURE.UUID])
+    expect(registered.sort()).toEqual(['matter-New name', 'matter-New name Failure'])
+  })
+
   it('give one warning each when homebridge can not remove them', async () => {
     const { log, removed } = await restart({ enableMatter: false }, async () => {
       throw new Error('not possible now')

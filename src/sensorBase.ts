@@ -30,7 +30,7 @@ export function removeFromMatterAfterLaunch(log: Logging, api: API, accessory: M
   api.on('didFinishLaunching', async () => {
     try {
       await api.matter?.unregisterPlatformAccessories(PLUGIN_NAME, PLATFORM_NAME, [accessory])
-      log.info(`Removed the sensor '${accessory.displayName}' from Matter, as it is turned off`)
+      log.info(`Removed the sensor '${accessory.displayName}' from Matter, as it is no longer used`)
     } catch (error) {
       log.warn(`Could not remove the sensor '${accessory.displayName}' from Matter: ${describeError(error)}`)
     }
