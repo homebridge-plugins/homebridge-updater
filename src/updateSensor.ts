@@ -18,6 +18,7 @@ export class UpdateSensor {
   private readonly config: PlatformConfig
   private readonly api: API
   private readonly updateCore: UpdateCheckCore
+  private readonly protocol: 'hap' | 'matter'
   private readonly sensor: SensorProtocol
   private readonly onFailureStateChange?: (failed: boolean) => void
   private accessory?: PlatformAccessory
@@ -34,9 +35,9 @@ export class UpdateSensor {
     // regardless of the "check Docker updates" toggle (#264).
     const isDocker = process.env.DOCKER_HOMEBRIDGE_VERSION !== undefined
     this.updateCore = new UpdateCheckCore(log, config, api.user.storagePath(), isDocker)
-    const protocol = options.protocol ?? (api.matter ? 'matter' : 'hap')
+    this.protocol = options.protocol ?? (api.matter ? 'matter' : 'hap')
     // Choose protocol implementation
-    if (protocol === 'matter') {
+    if (this.protocol === 'matter') {
       this.sensor = new MatterSensor({ log, api, sensorType: config.sensorType })
     } else {
       this.sensor = new HAPSensor({ log, api, sensorType: config.sensorType })
@@ -58,8 +59,10 @@ export class UpdateSensor {
   addUpdateSensor(): void {
     const deviceName = (this.config as any).name || 'Plugin Update Check'
     if (!this.registered) {
-      // Create or get accessory (for HAP) or just pass config (for Matter)
-      if (!this.api.matter) {
+      // Create or get accessory (for HAP) or just pass config (for Matter).
+      // Not decided by `api.matter`: that is also there when Matter is on for the
+      // bridge and turned off in this plugin.
+      if (this.protocol === 'hap') {
         // HAP: create accessory and register
         const uuid = this.api.hap.uuid.generate(UPDATE_SENSOR_UUID_KEY)
         const Accessory = this.api.platformAccessory

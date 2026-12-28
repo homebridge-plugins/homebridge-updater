@@ -1,3 +1,9 @@
+## v3.2.2 (Pending Release)
+
+### Changed
+
+- fix: keep homebridge running when matter is turned off in this plugin, but on in homebridge
+
 ## v3.2.1 (2026-12-27)
 
 ### Changed
