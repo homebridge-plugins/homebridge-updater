@@ -1,9 +1,10 @@
 // Unified sensor abstraction for HAP and Matter support
 // This file provides a base for both main and failure sensors
 
-import type { API, Characteristic, CharacteristicValue, HAP, Logging, PlatformAccessory, Service, WithUUID } from 'homebridge'
+import type { API, Characteristic, CharacteristicValue, HAP, Logging, MatterAccessory, PlatformAccessory, Service, WithUUID } from 'homebridge'
 
 import { PLATFORM_NAME, PLUGIN_NAME } from './settings.js'
+import { describeError } from './utils.js'
 
 export interface SensorProtocol {
   configure: (accessory: PlatformAccessory) => void
@@ -393,12 +394,22 @@ export class MatterSensor implements SensorProtocol {
       context: {},
       clusters,
     }
-    this.api.matter.registerPlatformAccessories?.(
-      PLUGIN_NAME,
-      PLATFORM_NAME,
-      [matterAccessory],
-    )
     this.registered = true
+    void this.register(matterAccessory)
+  }
+
+  /**
+   * Homebridge rejects a registration when the Matter server of the bridge could
+   * not start. An unhandled rejection stops Homebridge, with the HomeKit
+   * accessories of every plugin, so this never rejects.
+   */
+  private async register(accessory: MatterAccessory): Promise<void> {
+    try {
+      await this.api.matter!.registerPlatformAccessories(PLUGIN_NAME, PLATFORM_NAME, [accessory])
+    } catch (error) {
+      this.uuid = undefined
+      this.log.warn(`Could not add the sensor '${accessory.displayName}' to Matter: ${describeError(error)}`)
+    }
   }
 
   setState(tripped: boolean): void {
@@ -406,12 +417,12 @@ export class MatterSensor implements SensorProtocol {
       return
     }
     const info = this.matterInfo
-    this.api.matter.updateAccessoryState?.(
+    this.api.matter.updateAccessoryState(
       this.uuid,
       info.cluster,
       {
         [info.attribute]: tripped ? info.trippedValue : info.untrippedValue,
       },
-    )
+    ).catch(error => this.log.debug(`Could not update the Matter sensor: ${describeError(error)}`))
   }
 }

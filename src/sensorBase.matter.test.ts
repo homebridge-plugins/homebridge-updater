@@ -1,5 +1,7 @@
 import type { API, PlatformAccessory } from 'homebridge'
 
+import process from 'node:process'
+
 import { describe, expect, it, vi } from 'vitest'
 
 import { MatterSensor } from './sensorBase.js'
@@ -49,10 +51,10 @@ function fakeApi(): { api: API, registered: any[] } {
         generate: (input: string) => `uuid-${input}`,
       },
       deviceTypes,
-      registerPlatformAccessories: (_plugin: string, _platform: string, accessories: any[]) => {
+      registerPlatformAccessories: async (_plugin: string, _platform: string, accessories: any[]) => {
         registered.push(...accessories)
       },
-      updateAccessoryState: vi.fn(),
+      updateAccessoryState: vi.fn(async () => {}),
     },
   } as unknown as API
 
@@ -117,5 +119,70 @@ describe('matterSensor declared clusters', () => {
         occupancy: { occupied: true },
       },
     )
+  })
+})
+
+/**
+ * Homebridge keeps running when its Matter server cannot start, and rejects every
+ * registration. Nothing caught that here, and an unhandled rejection stops
+ * Homebridge - at every start, for as long as the Matter problem lasts.
+ */
+describe('matterSensor when the matter server did not start', () => {
+  it('warns once, leaves no rejection unhandled, and sends no updates', async () => {
+    const unhandled: unknown[] = []
+    const onUnhandled = (reason: unknown) => unhandled.push(reason)
+    process.on('unhandledRejection', onUnhandled)
+    try {
+      const { api } = fakeApi()
+      const log = {
+        debug: vi.fn(),
+        warn: vi.fn(),
+      }
+      const matter = (api as any).matter
+      // Not a vi.fn(): that handles the rejection itself, and hides the problem.
+      matter.registerPlatformAccessories = async () => {
+        throw new Error('the Matter server for this bridge failed to start')
+      }
+      const sensor = new MatterSensor({ api, sensorType: 'contact', log } as any)
+
+      sensor.configure({ displayName: 'Plugin Update' } as PlatformAccessory)
+      await new Promise(resolve => setTimeout(resolve, 10))
+      sensor.setState(true)
+      await new Promise(resolve => setTimeout(resolve, 10))
+
+      expect(unhandled).toEqual([])
+      expect(log.warn).toHaveBeenCalledTimes(1)
+      expect(log.warn).toHaveBeenCalledWith(expect.stringContaining('failed to start'))
+      expect(matter.updateAccessoryState).not.toHaveBeenCalled()
+    } finally {
+      process.off('unhandledRejection', onUnhandled)
+    }
+  })
+
+  it('leaves no failed update unhandled either', async () => {
+    const unhandled: unknown[] = []
+    const onUnhandled = (reason: unknown) => unhandled.push(reason)
+    process.on('unhandledRejection', onUnhandled)
+    try {
+      const { api } = fakeApi()
+      const sensor = new MatterSensor({
+        api,
+        sensorType: 'contact',
+        log: {
+          debug: vi.fn(),
+          warn: vi.fn(),
+        },
+      } as any)
+      sensor.configure({ displayName: 'Plugin Update' } as PlatformAccessory)
+      ;(api as any).matter.updateAccessoryState = async () => {
+        throw new Error('Homebridge is shutting down')
+      }
+      sensor.setState(true)
+      await new Promise(resolve => setTimeout(resolve, 10))
+
+      expect(unhandled).toEqual([])
+    } finally {
+      process.off('unhandledRejection', onUnhandled)
+    }
   })
 })
