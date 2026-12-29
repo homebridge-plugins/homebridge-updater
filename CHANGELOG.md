@@ -7,6 +7,7 @@
 - fix(matter): keep the homekit sensors until the matter ones are really published
 - fix(matter): remove the matter sensors when matter or the failure sensor is turned off
 - fix(matter): remove the old matter sensors when the name in the config is changed
+- docs: add the certified by homebridge badge to the readme
 
 ## v3.2.1 (2026-12-27)
 
