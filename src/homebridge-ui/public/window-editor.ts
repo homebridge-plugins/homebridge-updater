@@ -88,8 +88,7 @@ export async function createWindowEditor(api: IHomebridgePluginUi, root: HTMLEle
   const removeWindowFields = (items: any[]): any[] => items.filter(item =>
     !['autoUpdateWindows', 'autoUpdateWindowsEnabled'].includes(typeof item === 'string'
       ? item
-      : item.key),
-  ).map(item => typeof item === 'object' && Array.isArray(item.items)
+      : item.key)).map(item => typeof item === 'object' && Array.isArray(item.items)
     ? {
         ...item,
         items: removeWindowFields(item.items),

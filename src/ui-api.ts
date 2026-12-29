@@ -293,8 +293,7 @@ export class UiApi {
       const regex: RegExp = /^\d{4}-\d{2}-\d{2}$/gm
       const availableImages = images.filter(image =>
         (image.name as string).match(regex) &&
-        (Date.parse(image.last_updated) > installedImageDate),
-      )
+        (Date.parse(image.last_updated) > installedImageDate))
       if (availableImages.length > 0) {
         dockerInfo = {
           name: 'Docker image',

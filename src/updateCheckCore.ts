@@ -374,8 +374,7 @@ export class UpdateCheckCore {
           const ignoredWithUpdates = plugins.filter(plugin =>
             plugin.name !== 'homebridge-config-ui-x'
             && plugin.updateAvailable
-            && ignoredPlugins.includes(plugin.name),
-          )
+            && ignoredPlugins.includes(plugin.name))
           if (ignoredWithUpdates.length > 0) {
             this.log.info(`Ignoring updates for ${ignoredWithUpdates.length} plugin(s): ${ignoredWithUpdates.map(p => p.name).join(', ')}`)
           }

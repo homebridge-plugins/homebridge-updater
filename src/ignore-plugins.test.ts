@@ -36,8 +36,7 @@ describe('plugin Update Filtering', () => {
     // Test the filtering logic that would be used in checkUi()
     const filteredPlugins = mockPlugins.filter(plugin =>
       plugin.name !== 'homebridge-config-ui-x'
-      && !ignoredPlugins.includes(plugin.name),
-    )
+      && !ignoredPlugins.includes(plugin.name))
 
     expect(filteredPlugins).toHaveLength(1)
     expect(filteredPlugins[0].name).toBe('homebridge-plugin-1')
@@ -63,8 +62,7 @@ describe('plugin Update Filtering', () => {
 
     const filteredPlugins = mockPlugins.filter(plugin =>
       plugin.name !== 'homebridge-config-ui-x'
-      && !ignoredPlugins.includes(plugin.name),
-    )
+      && !ignoredPlugins.includes(plugin.name))
 
     expect(filteredPlugins).toHaveLength(2)
     expect(filteredPlugins.map(p => p.name)).toEqual(['homebridge-plugin-1', 'homebridge-plugin-2'])
@@ -96,8 +94,7 @@ describe('plugin Update Filtering', () => {
 
     // Test identifying ignored plugins with available updates
     const ignoredWithUpdates = mockPlugins.filter(plugin =>
-      ignoredPlugins.includes(plugin.name) && plugin.updateAvailable,
-    )
+      ignoredPlugins.includes(plugin.name) && plugin.updateAvailable)
 
     expect(ignoredWithUpdates).toHaveLength(1)
     expect(ignoredWithUpdates[0].name).toBe('homebridge-plugin-ignored')

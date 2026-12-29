@@ -15,8 +15,7 @@ export function validUpdateWindows(windows: unknown): windows is AutoUpdateWindo
     && window.days.every((day: unknown) => Number.isInteger(day) && Number(day) >= 0 && Number(day) <= 6)
     && typeof window.start === 'string' && timePattern.test(window.start)
     && typeof window.end === 'string' && timePattern.test(window.end)
-    && window.start !== window.end,
-  )
+    && window.start !== window.end)
 }
 
 /** Local server time; overnight windows belong to their starting weekday. */
