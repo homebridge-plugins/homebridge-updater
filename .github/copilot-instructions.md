@@ -7,7 +7,6 @@ Guidance for AI coding agents working in this repository. The fuller version of 
 - Build: `npm run build` (`rimraf ./dist` → `tsc` → copy plugin UI html). All steps are required for a working package.
 - Lint: `npm run lint` (`eslint . --max-warnings=0`, CI fails on warnings); `npm run lint:fix` to autofix.
 - Test: `npm test` (vitest, colocated `src/**/*.test.ts`; see `vitest.config.ts`).
-- Local dev loop: `npm run watch` (rebuild + restart on changes; see `nodemon.json`).
 
 ## Key architecture facts
 
