@@ -67,13 +67,13 @@
   "dependencies": {
     "@homebridge/plugin-ui-utils": "^2.3.1",
     "cacheable-lookup": "^7.0.0",
-    "croner": "^11.2.1",
+    "croner": "^11.2.2",
     "jsonwebtoken": "^9.0.3",
     "semver": "^7.8.6"
   },
   "devDependencies": {
     "@antfu/eslint-config": "^11.0.0",
-    "@bwp91/plugin-ui-kit": "^1.1.0-beta.0",
+    "@bwp91/plugin-ui-kit": "^1.1.0",
     "@types/jsonwebtoken": "^9.0.10",
     "@types/node": "^26.6.12",
     "@types/semver": "^7.8.0",
