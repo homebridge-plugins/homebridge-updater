@@ -4,7 +4,7 @@
   "singular": true,
   "customUi": true,
   "customUiPath": "./dist/homebridge-ui",
-  "headerDisplay": "A Homebridge plugin for checking for updates to Homebridge and plugins.",
+  "headerDisplay": "<p align=\"center\"><img width=\"250px\" src=\"https://raw.githubusercontent.com/homebridge-plugins/homebridge-updater/latest/branding/Homebridge_x_Updater.png\"></p>\n\nA Homebridge plugin for checking for updates to Homebridge and plugins.",
   "footerDisplay": "Raise [Issues](https://github.com/homebridge-plugins/homebridge-updater/issues) or submit [Pull Requests](https://github.com/homebridge-plugins/homebridge-updater/pulls) on [Project Page](https://github.com/homebridge-plugins/homebridge-updater).",
   "schema": {
     "type": "object",
