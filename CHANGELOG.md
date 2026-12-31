@@ -1,4 +1,4 @@
-## v3.2.3 (Pending Release)
+## v3.3.0 (Pending Release)
 
 ### Changed
 
@@ -6,6 +6,7 @@
 - docs: remove the dark corners around the app icon in the logo
 - fix(schema): show the logo above the settings form
 - chore(github): let Dependabot check for updates once a month, with small updates together
+- feat(ui): use the shared settings page of the homebridge plugins
 
 ## v3.2.2 (2026-12-29)
 
