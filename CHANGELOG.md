@@ -7,6 +7,7 @@
 - fix(schema): show the logo above the settings form
 - chore(github): let Dependabot check for updates once a month, with small updates together
 - feat(ui): use the shared settings page of the homebridge plugins
+- fix: use the normal https settings to look for docker updates
 
 ## v3.2.2 (2026-12-29)
 

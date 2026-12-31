@@ -520,7 +520,7 @@ export class UiApi {
   private async makeDockerCall(apiPath: string): Promise<any> {
     try {
       return await this.nativeRequestWithRetry('GET', this.dockerUrl + apiPath, {
-        agent: this.httpsAgent,
+        // Not httpsAgent: that one is for the Homebridge UI on this computer, and accepts any certificate
         lookup: this.cacheable.lookup,
         timeout: 60000,
       })
