@@ -50,8 +50,8 @@ describe('the update windows', () => {
   it('show the windows and the time zone, and a form without them', async () => {
     const { host, page, text } = await open()
     expect(text()).toContain('Timezone: Europe/London.')
-    expect(page.findAll('fieldset')).toHaveLength(1)
-    expect(page.findAll('fieldset input[type="checkbox"]').map(day => (day.element as HTMLInputElement).checked))
+    expect(page.findAll('.uk-card .uk-card')).toHaveLength(1)
+    expect(page.findAll('.uk-card .uk-card input[type="checkbox"]').map(day => (day.element as HTMLInputElement).checked))
       .toEqual([
         true,
         false,
@@ -68,13 +68,13 @@ describe('the update windows', () => {
 
   it('cannot be saved until a new window is complete', async () => {
     const { click, host, page, text } = await open()
-    await click('Add window')
+    await click('Add Window')
     expect(text()).toContain('Window 2: select at least one weekday.')
     expect(host.canSave).toBe(false)
     expect(host.blocks[0].autoUpdateWindows).toHaveLength(1)
 
-    await page.findAll('fieldset')[1].findAll('input[type="checkbox"]')[5].trigger('change')
-    await page.findAll('fieldset')[1].findAll('input[type="time"]')[0].setValue('23:00')
+    await page.findAll('.uk-card .uk-card')[1].findAll('input[type="checkbox"]')[5].setValue(true)
+    await page.findAll('.uk-card .uk-card')[1].findAll('input[type="time"]')[0].setValue('23:00')
     await vi.waitFor(() => expect(host.canSave).toBe(true))
     expect(host.save()[0].autoUpdateWindows).toEqual([
       ...sample.config.autoUpdateWindows,
@@ -103,12 +103,12 @@ describe('the update windows', () => {
 
   it('keep an unfinished window when the user looks at another tab', async () => {
     const { click, host, page } = await open()
-    await click('Add window')
+    await click('Add Window')
     await click('My Devices')
     expect(host.ownForm).toBeUndefined()
     expect(host.canSave).toBe(true)
     await click('Settings')
-    expect(page.findAll('fieldset')).toHaveLength(2)
+    expect(page.findAll('.uk-card .uk-card')).toHaveLength(2)
     expect(host.ownForm).toBeDefined()
     expect(host.canSave).toBe(false)
   })
@@ -128,7 +128,7 @@ describe('the update windows', () => {
       },
     })
     expect(text()).toContain('Window 1: select at least one weekday.')
-    await click('Remove window 1')
+    await click('Remove Window 1')
     await vi.waitFor(() => expect(host.canSave).toBe(true))
     expect(host.save()[0].autoUpdateWindows).toEqual([
       {

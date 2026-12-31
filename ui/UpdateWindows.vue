@@ -2,7 +2,7 @@
 /** The Settings tab: an editor for the update windows, and below it the form of the Homebridge UI for all other settings. */
 import type { AutoUpdateWindow } from '../src/configTypes.js'
 
-import { changeConfig, getHost, readConfig, request, showError } from '@bwp91/plugin-ui-kit'
+import { ButtonRow, changeConfig, CheckBox, FormField, getHost, NoticeBox, readConfig, request, showError, UiCard } from '@bwp91/plugin-ui-kit'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 import { applyGeneralSettings, readWindows, schemaWithoutWindows, windowValidationError, withoutWindows } from './windows.js'
@@ -149,43 +149,46 @@ onBeforeUnmount(closeForm)
 </script>
 
 <template>
-  <section aria-label="Update windows">
-    <h3>Update windows</h3>
-    <p>
+  <UiCard title="Update Windows">
+    <p class="uk-hint">
       Timezone: {{ timezone }}. Checks still run at startup and five minutes past each hour. Overnight windows belong to the
       starting weekday. Existing installations and required service restarts can finish after a window closes.
     </p>
-    <label>
-      <input v-model="isEnabled" type="checkbox" @change="windowsChanged">
-      Restrict automatic updates to these windows
-    </label>
-    <fieldset v-for="(window, index) in windows" :key="index" class="border rounded p-3 mt-3">
-      <legend>Window {{ index + 1 }}</legend>
-      <div>
-        <label v-for="(name, day) in dayNames" :key="day" class="me-3 mr-3">
-          <input type="checkbox" :checked="hasDay(window, day)" @change="toggleDay(window, day)">
-          {{ name }}
-        </label>
+    <CheckBox v-model="isEnabled" label="Restrict automatic updates to these windows" class="mb-3" @update:model-value="windowsChanged" />
+    <UiCard v-for="(window, index) in windows" :key="index" :title="`Window ${index + 1}`">
+      <div class="days">
+        <CheckBox v-for="(name, day) in dayNames" :key="day" :label="name" :model-value="hasDay(window, day)" @update:model-value="toggleDay(window, day)" />
       </div>
-      <label class="d-block mt-2">
-        Start time
-        <input v-model="window.start" type="time" class="form-control" required @input="windowsChanged">
-      </label>
-      <label class="d-block mt-2">
-        End time
-        <input v-model="window.end" type="time" class="form-control" required @input="windowsChanged">
-      </label>
-      <button type="button" class="btn btn-outline-danger mt-2" @click="removeWindow(index)">
-        Remove window {{ index + 1 }}
-      </button>
-    </fieldset>
-    <div>
-      <button type="button" class="btn btn-primary mt-2" @click="addWindow">
-        Add window
-      </button>
-    </div>
-    <p v-if="message" class="text-danger mt-2" role="alert">
+      <div class="uk-fields">
+        <FormField v-slot="{ id }" label="Start Time">
+          <input :id="id" v-model="window.start" type="time" class="form-control" required @input="windowsChanged">
+        </FormField>
+        <FormField v-slot="{ id }" label="End Time">
+          <input :id="id" v-model="window.end" type="time" class="form-control" required @input="windowsChanged">
+        </FormField>
+      </div>
+      <ButtonRow>
+        <button type="button" class="btn btn-danger" @click="removeWindow(index)">
+          Remove Window {{ index + 1 }}
+        </button>
+      </ButtonRow>
+    </UiCard>
+    <NoticeBox v-if="message" kind="warning">
       {{ message }}
-    </p>
-  </section>
+    </NoticeBox>
+    <ButtonRow>
+      <button type="button" class="btn btn-primary" @click="addWindow">
+        Add Window
+      </button>
+    </ButtonRow>
+  </UiCard>
 </template>
+
+<style scoped>
+.days {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  margin-bottom: 12px;
+}
+</style>
