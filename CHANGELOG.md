@@ -9,6 +9,7 @@
 - feat(ui): use the shared settings page of the homebridge plugins
 - fix: use the normal https settings to look for docker updates
 - chore: remove ts-node, nodemon and typedoc, which nothing uses
+- chore: use the same typescript settings as the other plugins
 
 ## v3.2.2 (2026-12-29)
 
